@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amajing Vault — Brankas File Terenkripsi (.amj)</title>
+<meta name="description" content="Kunci file dan catatan rahasia dengan password (AES-256). Hasilnya file .amj yang hanya bisa dibuka dengan password-mu. Semua diproses di perangkatmu. Dari Amajing Labs.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#14161c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="brand/ikon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="brand/ikon.svg" alt="" width="30" height="30"><b>Amajing Vault</b></div>
+  <span class="badge" title="File tidak pernah dikirim ke internet">🔒 100% offline</span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-view="kunci" class="on">🔐 Kunci</button>
+  <button role="tab" data-view="buka">🔓 Buka</button>
+  <button role="tab" data-view="panduan">📖 Panduan</button>
+</nav>
+
+<main>
+  <div class="card bad" id="noCrypto" hidden>
+    <b>Browser ini tidak mendukung enkripsi.</b>
+    <p class="small">Buka lewat alamat <code>https://</code> (bukan file langsung dari folder) memakai Chrome, Edge, Safari atau Firefox versi terbaru.</p>
+  </div>
+
+  <!-- ============ KUNCI ============ -->
+  <section class="view" id="view-kunci">
+    <div class="card">
+      <h3>1. Pilih yang mau dikunci</h3>
+      <div class="drop" id="dropLock" tabindex="0" role="button" aria-label="Pilih file untuk dikunci">
+        <div class="drop-ico">📄</div>
+        <div><b>Tarik file ke sini</b> atau klik untuk memilih</div>
+        <div class="muted small">Boleh beberapa file sekaligus · maks. 500 MB total</div>
+        <input type="file" id="fileLock" multiple hidden>
+      </div>
+      <ul class="files" id="lockList"></ul>
+      <label>Catatan rahasia (opsional)
+        <textarea id="note" rows="4" placeholder="Tulis teks rahasia di sini: PIN, catatan pribadi, kode backup, dll."></textarea>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>2. Buat password</h3>
+      <label>Password
+        <div class="row"><input id="pw1" type="password" autocomplete="new-password" spellcheck="false" placeholder="Minimal 8 karakter"><button class="btn ghost" type="button" data-toggle="pw1" aria-label="Tampilkan password">👁</button></div>
+      </label>
+      <div class="meter"><div id="pwBar"></div></div>
+      <div class="small muted" id="pwInfo">Tips: 5–6 kata acak lebih kuat dan lebih mudah diingat daripada "P@ssw0rd".</div>
+      <label>Ulangi password
+        <div class="row"><input id="pw2" type="password" autocomplete="new-password" spellcheck="false"><button class="btn ghost" type="button" data-toggle="pw2" aria-label="Tampilkan password">👁</button></div>
+      </label>
+      <div class="small" id="pwMatch"></div>
+      <div class="row wrap">
+        <button class="btn" type="button" id="btnGen">🎲 Buatkan password acak</button>
+        <button class="btn ghost" type="button" id="btnCopyPw" hidden>📋 Salin password</button>
+      </div>
+      <label>Petunjuk password (opsional, TIDAK terenkripsi — jangan tulis password-nya!)
+        <input id="hint" maxlength="80" placeholder="mis. kalimat favorit dari buku biru">
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>3. Simpan</h3>
+      <label>Nama file hasil
+        <div class="row"><input id="outName" value="rahasia" spellcheck="false"><span class="ext">.amj</span></div>
+      </label>
+      <label class="check"><input type="checkbox" id="ackPw"> Aku paham: <b>kalau password lupa, isi file tidak bisa dibuka lagi oleh siapa pun</b> (termasuk Amajing Labs).</label>
+      <button class="btn primary big" id="btnLock" disabled>🔐 Kunci &amp; simpan .amj</button>
+      <div class="progress" id="lockProg" hidden><div></div><span></span></div>
+    </div>
+  </section>
+
+  <!-- ============ BUKA ============ -->
+  <section class="view" id="view-buka" hidden>
+    <div class="card">
+      <h3>1. Pilih file .amj</h3>
+      <div class="drop" id="dropOpen" tabindex="0" role="button" aria-label="Pilih file .amj">
+        <div class="drop-ico">🗝️</div>
+        <div><b>Tarik file .amj ke sini</b> atau klik untuk memilih</div>
+        <input type="file" id="fileOpen" accept=".amj" hidden>
+      </div>
+      <div class="file-info" id="openInfo" hidden></div>
+    </div>
+
+    <div class="card" id="openPwCard" hidden>
+      <h3>2. Masukkan password</h3>
+      <div class="hint-box" id="hintBox" hidden></div>
+      <form id="openForm" autocomplete="off">
+        <div class="row"><input id="pwOpen" type="password" autocomplete="current-password" spellcheck="false" placeholder="Password"><button class="btn ghost" type="button" data-toggle="pwOpen" aria-label="Tampilkan password">👁</button></div>
+        <button class="btn primary big" id="btnOpen" type="submit">🔓 Buka</button>
+      </form>
+      <div class="progress" id="openProg" hidden><div></div><span></span></div>
+      <div class="err" id="openErr" hidden></div>
+    </div>
+
+    <div class="card ok" id="result" hidden>
+      <div class="row between"><h3>✅ Isi file</h3><button class="btn ghost small-btn" id="btnClose">✕ Tutup &amp; hapus dari layar</button></div>
+      <div class="muted small" id="resMeta"></div>
+      <div id="resNoteWrap" hidden>
+        <label>Catatan rahasia</label>
+        <pre class="note" id="resNote"></pre>
+        <button class="btn" id="btnCopyNote">📋 Salin catatan</button>
+      </div>
+      <ul class="files out" id="resFiles"></ul>
+      <button class="btn" id="btnAll" hidden>⬇️ Simpan semua file</button>
+    </div>
+  </section>
+
+  <!-- ============ PANDUAN ============ -->
+  <section class="view guide" id="view-panduan" hidden>
+    <div class="card">
+      <h3>Cara kerja singkat</h3>
+      <p>Amajing Vault mengubah file/catatanmu menjadi file <b>.amj</b> yang terkunci dengan <b>AES-256-GCM</b>. Password-mu diolah 600.000 kali (PBKDF2-SHA256) sebelum jadi kunci, jadi menebak password sangat lambat. Semua proses terjadi <b>di perangkatmu</b> — tidak ada yang dikirim ke internet. Nama file asli juga ikut dienkripsi.</p>
+    </div>
+    <details class="card" open>
+      <summary>🔐 Mengunci file</summary>
+      <ol>
+        <li>Buka tab <b>Kunci</b>. Tarik file atau klik kotak untuk memilih (boleh banyak file). Bisa juga hanya mengetik catatan rahasia.</li>
+        <li>Buat password, atau tekan <b>🎲 Buatkan password acak</b> lalu <b>catat di kertas</b>.</li>
+        <li>Ketik ulang password, centang pernyataan, lalu tekan <b>Kunci &amp; simpan .amj</b>.</li>
+        <li>Simpan file .amj di mana saja: laptop, flashdisk, Google Drive, WhatsApp ke diri sendiri. Isinya tetap aman.</li>
+        <li>Setelah yakin file .amj bisa dibuka (coba di tab Buka), <b>hapus file asli</b> kalau memang ingin hanya versi terkunci yang ada.</li>
+      </ol>
+    </details>
+    <details class="card">
+      <summary>🔓 Membuka file .amj</summary>
+      <ol>
+        <li>Buka tab <b>Buka</b>, pilih file .amj.</li>
+        <li>Masukkan password, tekan <b>Buka</b>.</li>
+        <li>Catatan tampil di layar; file bisa diunduh satu per satu atau sekaligus.</li>
+        <li>Selesai? Tekan <b>Tutup &amp; hapus dari layar</b>. File hasil unduhan tidak terkunci — hapus kalau sudah tidak perlu.</li>
+      </ol>
+      <p class="small muted">Kalau aplikasi sudah diinstal di Chrome/Edge laptop, file .amj bisa langsung dibuka dengan dobel-klik (pilih "Amajing Vault" saat Windows bertanya).</p>
+    </details>
+    <details class="card">
+      <summary>🔑 Tips password</summary>
+      <ul>
+        <li>Pakai <b>5–6 kata acak</b>, contoh pola: <code>kopi-gajah-lampu-sungai-pensil-27</code> (jangan pakai contoh ini).</li>
+        <li>Jangan pakai tanggal lahir, nama, nomor HP, atau password yang sudah dipakai di tempat lain.</li>
+        <li>Simpan cadangan password di tempat terpisah dari file .amj (kertas di dompet/laci, atau password manager).</li>
+        <li><b>Tidak ada tombol "lupa password".</b> Ini disengaja — itulah yang membuatnya aman.</li>
+      </ul>
+    </details>
+    <details class="card">
+      <summary>❓ Pertanyaan umum</summary>
+      <p><b>Apakah orang lain bisa membuka .amj-ku?</b> Mereka bisa membuka aplikasi ini, tapi tanpa password isinya tidak bisa dibaca.</p>
+      <p><b>Apakah file dikirim ke server?</b> Tidak. Setelah halaman dimuat, aplikasi bisa dipakai tanpa internet.</p>
+      <p><b>Kalau file .amj diubah orang?</b> Aplikasi akan menolak membukanya ("password salah atau file rusak"), jadi kamu tahu file sudah tidak asli.</p>
+      <p><b>Kalau situs ini suatu hari hilang?</b> Format .amj memakai standar terbuka (AES-256-GCM + PBKDF2); spesifikasinya ada di PANDUAN.md sehingga bisa dibuka dengan program lain. Simpan juga salinan aplikasi (instal sebagai app).</p>
+      <p><b>Batas ukuran?</b> 500 MB total per file .amj. Untuk folder besar, pakai 7-Zip (lihat PANDUAN.md).</p>
+    </details>
+  </section>
+</main>
+
+<footer class="foot">
+  Dibuat oleh<img class="logo-inline" src="brand/logo-kecil-gelap.svg" alt="Amajing Labs">
+  <span class="dot">·</span>
+  <a href="https://forms.gle/fZAtNMCwKqhQhgpKA" target="_blank" rel="noopener">💬 Kirim masukan</a>
+  <span class="dot">·</span>
+  <a href="https://saweria.co/amajinglabs" target="_blank" rel="noopener">☕ Traktir kopi</a>
+  <span class="dot" data-inst>·</span>
+  <a href="#" id="installLink" data-inst>⬇️ Instal</a>
+</footer>
+
+<div class="sheet-bg" id="installBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+    <div class="row between"><h3 id="instTitle">Instal Amajing Vault</h3><button class="icon-btn" id="instClose" aria-label="Tutup">✕</button></div>
+    <p><b>Laptop (Chrome/Edge):</b> klik ikon instal (⊕) di ujung kanan kolom alamat, atau menu ⋮ → <i>Cast, save and share</i> → <i>Install page as app</i>.</p>
+    <p><b>Android (Chrome):</b> menu ⋮ → <i>Tambahkan ke layar utama</i> / <i>Instal aplikasi</i>.</p>
+    <p><b>iPhone (Safari):</b> tombol Bagikan → <i>Tambah ke Layar Utama</i>.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="words.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
